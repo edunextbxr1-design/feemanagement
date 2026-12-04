@@ -4,7 +4,7 @@
     <link rel="manifest" href="manifest.json">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Centre ERP | Kaushal Vikash Kendra</title>
+    <title>Centre ERP | EDUNEXT </title>
     
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -131,7 +131,7 @@
 
     <div id="loginScreen">
         <div class="login-card">
-            <h4 class="fw-bold text-primary mb-4">Kaushal Vikash Kendra</h4>
+            <h4 class="fw-bold text-primary mb-4">EDUNEXT COMPUTER CLASSES</h4>
             <p class="text-muted small mb-4">Select your role and enter password</p>
             
             <form id="loginForm">
@@ -167,7 +167,7 @@
         <nav id="sidebar">
             <div class="sidebar-header">
                 <h5 class="fw-bold m-0">Centre ERP</h5>
-                <small style="opacity: 0.7; font-size: 0.75rem;">Kaushal Vikash Kendra</small>
+                <small style="opacity: 0.7; font-size: 0.75rem;">EDUNEXT COMPUTER CLASSES</small>
             </div>
 
             <ul class="list-unstyled components">
@@ -192,7 +192,7 @@
                 <div class="d-flex align-items-center">
                     <button type="button" id="sidebarCollapse" class="toggle-btn me-3"><i class="fas fa-bars"></i></button>
                     <div>
-                        <h5 class="m-0 fw-bold text-primary">Kaushal Vikash Kendra</h5>
+                        <h5 class="m-0 fw-bold text-primary">EDUNEXT COMPUTER CLASSES</h5>
                         <small class="text-muted">Simri Nagpura Road | Near Karubir Baba Temple</small>
                     </div>
                 </div>
@@ -713,7 +713,7 @@ window.addEventListener('load', () => {
         });
 
         doc.setFontSize(16);
-        doc.text("Kaushal Vikash Kendra - Fee Report", 14, 15);
+        doc.text("EDUNEXT COMPUTER CLASSES - Fee Report", 14, 15);
         doc.setFontSize(10);
         doc.text(`Generated: ${new Date().toLocaleString()} | Batch: ${batchF}`, 14, 22);
 
@@ -861,7 +861,7 @@ window.addEventListener('load', () => {
     const currentAmount = parseFloat(data.amount);
     const remainingDue = 1000 - totalPaidSoFar;
     
-    const orgName = "KAUSHAL VIKASH KENDRA";
+    const orgName = "EDUNEXT COMPUTER CLASSES";
     const orgAddr = "Near Karubir Baba Temple, Simri Nagpura Road, Simri, Buxar";
     const orgPhone = "Mobile: 9939056259";
 
@@ -950,14 +950,14 @@ window.addEventListener('load', () => {
     let msg = "";
     
     if (rem <= 0) {
-        msg = `*FEE CLEARED - KAUSHAL VIKASH KENDRA* %0A%0A`;
+        msg = `*FEE CLEARED - EDUNEXT COMPUTER CLASSES* %0A%0A`;
         msg += `Dear *${t.studentName}*,%0A`;
         msg += `We have received your payment of *₹${t.amount}*.%0A%0A`;
         msg += `✅ *Status:* FULLY PAID%0A`;
         msg += `🎉 Your full security deposit of ₹1000 is settled.%0A%0A`;
         msg += `_Simri Nagpura Road, Buxar_`;
     } else {
-        msg = `*PAYMENT RECEIPT - KAUSHAL VIKASH KENDRA* %0A%0A`;
+        msg = `*PAYMENT RECEIPT - EDUNEXT COMPUTER CLASSES* %0A%0A`;
         msg += `Dear *${t.studentName}*,%0A`;
         msg += `Received: *₹${t.amount}* 💵%0A`;
         msg += `Batch: ${t.batch}%0A`;
@@ -1141,7 +1141,7 @@ window.addEventListener('load', () => {
         // Manual report also triggers an immediate archive save
         set(ref(db, 'closing_history/' + date.replace(/\//g, '-')), { ...d, date: date, timestamp: Date.now(), saveType: 'Manual' });
         
-        let msg = `*📊 DAILY SUMMARY - KAUSHAL VIKASH KENDRA* %0A_Date: ${date}_ %0A%0A💰 *Today Inflow:* ₹${d.todayColl} %0A💸 *Today Outflow:* ₹${d.todayExp} %0A--------------------------- %0A💵 *Cash Col:* ₹${d.todayCashCol} %0A🏦 *Bank Col:* ₹${d.todayBankCol} %0A--------------------------- %0A🏧 *Cash Hand:* ₹${d.cashInHand} %0A💳 *At Bank:* ₹${d.cashAtBank}`;
+        let msg = `*📊 DAILY SUMMARY - EDUNEXT COMPUTER CLASSES* %0A_Date: ${date}_ %0A%0A💰 *Today Inflow:* ₹${d.todayColl} %0A💸 *Today Outflow:* ₹${d.todayExp} %0A--------------------------- %0A💵 *Cash Col:* ₹${d.todayCashCol} %0A🏦 *Bank Col:* ₹${d.todayBankCol} %0A--------------------------- %0A🏧 *Cash Hand:* ₹${d.cashInHand} %0A💳 *At Bank:* ₹${d.cashAtBank}`;
         window.open(`https://wa.me/919939056259?text=${msg}`, '_blank');
     };
 
