@@ -270,9 +270,10 @@
                             <div class="col-md-3"><div class="form-floating"><input type="tel" class="form-control" id="sPhone" required placeholder="Mobile" pattern="[0-9]{10}"><label>Mobile No</label></div></div>
                             <div class="col-md-3"><div class="form-floating"><input type="text" class="form-control" id="village" required placeholder="Village" list="villageList"><label>Village</label><datalist id="villageList"></datalist></div></div>
                             
-                            <div class="col-md-3"><div class="form-floating"><select class="form-select" id="course" required><option>KYP</option><option>ADCA</option><option>ADCA Correction</option><option>Niwas</option><option>Other</option></select><label>Course</label></div></div>
+                            <div class="col-md-3"><div class="form-floating"><select class="form-select" id="course" required><option>DCA</option><option>ADCA</option><option>ADCA Correction</option><option>Tally</option><option>Typing</option></select><label>Course</label></div></div>
                             <div class="col-md-3"><div class="form-floating"><input type="text" class="form-control" id="batch" required placeholder="Batch" list="batchList"><label>Batch</label><datalist id="batchList"></datalist></div></div>
-                            <div class="col-md-3"><div class="form-floating"><input type="number" class="form-control" id="amount" max="1000" required placeholder="Amount"><label>Amount Paid</label></div></div>
+                            <div class="col-md-3"><div class="form-floating"><input type="number" class="form-control" id="totalFee" min="1" required placeholder="Total Fee"><label>Total Fee</label></div></div>
+                            <div class="col-md-3"><div class="form-floating"><input type="number" class="form-control" id="amount" min="1" required placeholder="Fee Received"><label>Fee Received</label></div></div>
                             <div class="col-md-3"><div class="form-floating"><input type="text" class="form-control" id="recBy" required placeholder="Staff"><label>Received By</label></div></div>
                         </div>
                         <button type="submit" id="btnFeeSubmit" class="btn btn-primary w-100 mt-4 fw-bold py-2 shadow-sm"><i class="fas fa-save me-2"></i>Save Fee Record</button>
@@ -357,7 +358,7 @@
                                     <select class="form-select" id="expCat" required>
                                         <option value="Diesel">Diesel</option>
                                         <option value="Rent">Rent</option>
-                                        <option value="DRCC Exp">DRCC Exp</option>
+                                        <option value="Rent">Rent</option>
                                         <option value="Electricity">Electricity</option>
                                         <option value="Refreshment">Refreshment</option>
                                         <option value="Maintenance">Maintenance</option>
@@ -543,6 +544,9 @@ window.addEventListener('load', () => {
     let transactions = [], expenses = [], historyData = [], chartInstance = null;
     const { jsPDF } = window.jspdf;
 
+    // Default total fee for older records saved before "Total Fee" existed
+    const LEGACY_TOTAL_FEE = 1000;
+
     // --- NETWORK STATUS ---
     const updateNetworkStatus = (isOnline) => {
         const badge = document.getElementById('networkStatus');
@@ -591,26 +595,67 @@ window.addEventListener('load', () => {
         });
     }
 
+    // --- STUDENT FEE HELPERS ---
+    // Total paid so far by a student (all receipts)
+    window.getStudentTotal = (name, phone) => transactions.filter(t => t.studentName === name && t.studentPhone === phone).reduce((s,t)=>s+parseFloat(t.amount),0);
+
+    // Total fee fixed for a student (taken from their latest record; older records default to 1000)
+    window.getStudentTotalFee = (name, phone) => {
+        const rec = transactions.find(t => t.studentName === name && t.studentPhone === phone && parseFloat(t.totalFee) > 0);
+        return rec ? parseFloat(rec.totalFee) : LEGACY_TOTAL_FEE;
+    };
+
+    // When an existing student is typed in, fill in and lock their Total Fee
+    window.autoFillTotalFee = () => {
+        if(document.getElementById('feeEditId').value) return;
+        const name = document.getElementById('sName').value;
+        const phone = document.getElementById('sPhone').value;
+        const tf = document.getElementById('totalFee');
+        const exists = name && phone && transactions.some(t => t.studentName === name && t.studentPhone === phone);
+        if(exists) {
+            tf.value = window.getStudentTotalFee(name, phone);
+            tf.readOnly = true;
+        } else if(tf.readOnly) {
+            tf.readOnly = false;
+            tf.value = '';
+        }
+    };
+    document.getElementById('sName').addEventListener('input', window.autoFillTotalFee);
+    document.getElementById('sPhone').addEventListener('input', window.autoFillTotalFee);
+
     // --- FEE SUBMIT ---
     document.getElementById('feeForm').addEventListener('submit', (e) => {
         e.preventDefault();
         const id = document.getElementById('feeEditId').value;
         const amt = parseFloat(document.getElementById('amount').value);
-        
-        if(!id) {
-            const prev = window.getStudentTotal(document.getElementById('sName').value, document.getElementById('sPhone').value);
-            if((prev+amt)>1000) return alert(`Max allowed: ₹${1000-prev}`);
+        const totalFee = parseFloat(document.getElementById('totalFee').value);
+        const name = document.getElementById('sName').value;
+        const phone = document.getElementById('sPhone').value;
+
+        if(!(totalFee > 0)) return alert("Please enter a valid Total Fee.");
+        if(!(amt > 0)) return alert("Please enter a valid Fee Received amount.");
+
+        // Already paid by this student, excluding the record being edited
+        let prev = window.getStudentTotal(name, phone);
+        if(id) {
+            const old = transactions.find(x => x.id === id);
+            if(old && old.studentName === name && old.studentPhone === phone) prev -= parseFloat(old.amount);
+        }
+        if((prev + amt) > totalFee) {
+            const left = totalFee - prev;
+            return alert(left > 0 ? `Fee Received cannot exceed the balance. Max allowed: ₹${left}` : `This student's Total Fee of ₹${totalFee} is already fully paid.`);
         }
 
         const data = {
-            receiptNo: id ? undefined : "SDC-" + Math.floor(100000 + Math.random() * 900000),
+            receiptNo: id ? undefined : "EDU-" + Math.floor(100000 + Math.random() * 900000),
             dateStr: new Date().toLocaleDateString('en-IN'),
-            studentName: document.getElementById('sName').value,
+            studentName: name,
             fatherName: document.getElementById('fName').value,
-            studentPhone: document.getElementById('sPhone').value,
+            studentPhone: phone,
             village: document.getElementById('village').value,
             course: document.getElementById('course').value,
             batch: document.getElementById('batch').value,
+            totalFee: totalFee,
             amount: amt, 
             receivedBy: document.getElementById('recBy').value,
             payMode: document.getElementById('payMode') ? document.getElementById('payMode').value : 'Cash',
@@ -632,6 +677,7 @@ window.addEventListener('load', () => {
     window.resetFeeForm = () => {
         document.getElementById('feeForm').reset();
         document.getElementById('feeEditId').value = "";
+        document.getElementById('totalFee').readOnly = false;
         document.getElementById('feeFormTitle').innerHTML = '<i class="fas fa-user-plus me-2"></i>New Fee Entry';
         document.getElementById('btnFeeSubmit').innerHTML = '<i class="fas fa-save me-2"></i>Save Fee Record';
     }
@@ -651,7 +697,8 @@ window.addEventListener('load', () => {
 
         let filteredData = transactions.filter(t => {
             const totalPaid = window.getStudentTotal(t.studentName, t.studentPhone);
-            const isPaid = totalPaid >= 1000;
+            const feeTotal = window.getStudentTotalFee(t.studentName, t.studentPhone);
+            const isPaid = totalPaid >= feeTotal;
             
             const matchSearch = t.studentName.toLowerCase().includes(search) || (t.studentPhone && t.studentPhone.includes(search));
             const matchBatch = (batchF === 'All' || t.batch === batchF);
@@ -676,16 +723,17 @@ window.addEventListener('load', () => {
 
         finalDisplay.forEach(t => {
             const tot = window.getStudentTotal(t.studentName, t.studentPhone);
-            const due = 1000 - tot;
-            const badge = tot >= 1000 ? '<span class="badge-status badge-paid">Settled</span>' : `<span class="badge-status badge-due">Due: ₹${due}</span>`;
-            const payBtn = tot < 1000 ? `<button class="btn btn-icon btn-light text-dark" title="Pay Due" onclick='fillPayDue(${JSON.stringify(t)}, ${due})'><i class="fas fa-hand-holding-usd"></i></button>` : '';
+            const feeTotal = window.getStudentTotalFee(t.studentName, t.studentPhone);
+            const due = feeTotal - tot;
+            const badge = tot >= feeTotal ? '<span class="badge-status badge-paid">Settled</span>' : `<span class="badge-status badge-due">Due: ₹${due}</span>`;
+            const payBtn = tot < feeTotal ? `<button class="btn btn-icon btn-light text-dark" title="Pay Due" onclick='fillPayDue(${JSON.stringify(t)}, ${due})'><i class="fas fa-hand-holding-usd"></i></button>` : '';
             const delBtn = window.currentUserRole === 'admin' ? `<button class="btn btn-icon btn-light text-danger" onclick="delItem('fees','${t.id}')"><i class="fas fa-trash"></i></button>` : '';
 
             tbody.innerHTML += `<tr>
                 <td><small>${t.dateStr}</small><br><span class="text-muted small">${t.receiptNo}</span></td>
                 <td><a href="#" onclick="viewProf('${t.studentName}')" class="fw-bold text-decoration-none">${t.studentName}</a><br><small>${t.fatherName}</small></td>
                 <td>${t.batch}</td>
-                <td class="fw-bold">₹${t.amount}</td>
+                <td class="fw-bold">₹${t.amount}<br><small class="text-muted fw-normal">of ₹${feeTotal}</small></td>
                 <td>${badge}</td>
                 <td class="text-end">
                     ${payBtn} 
@@ -707,9 +755,10 @@ window.addEventListener('load', () => {
 
         const dataToExport = transactions.filter(t => {
             const tot = window.getStudentTotal(t.studentName, t.studentPhone);
+            const feeTotal = window.getStudentTotalFee(t.studentName, t.studentPhone);
             return (t.studentName.toLowerCase().includes(search)) && 
                    (batchF === 'All' || t.batch === batchF) && 
-                   (statusF === 'All' || (statusF === 'Paid' && tot >= 1000) || (statusF === 'Due' && tot < 1000));
+                   (statusF === 'All' || (statusF === 'Paid' && tot >= feeTotal) || (statusF === 'Due' && tot < feeTotal));
         });
 
         doc.setFontSize(16);
@@ -717,8 +766,12 @@ window.addEventListener('load', () => {
         doc.setFontSize(10);
         doc.text(`Generated: ${new Date().toLocaleString()} | Batch: ${batchF}`, 14, 22);
 
-        const rows = dataToExport.map(t => [t.dateStr, t.studentName, t.batch, `Rs. ${t.amount}`, (window.getStudentTotal(t.studentName, t.studentPhone) >= 1000 ? 'Paid' : 'Due')]);
-        doc.autoTable({ startY: 30, head: [['Date', 'Student', 'Batch', 'Amount', 'Status']], body: rows, headStyles: { fillColor: [30, 58, 138] } });
+        const rows = dataToExport.map(t => {
+            const feeTotal = window.getStudentTotalFee(t.studentName, t.studentPhone);
+            const tot = window.getStudentTotal(t.studentName, t.studentPhone);
+            return [t.dateStr, t.studentName, t.batch, `Rs. ${feeTotal}`, `Rs. ${t.amount}`, (tot >= feeTotal ? 'Paid' : `Due Rs. ${feeTotal - tot}`)];
+        });
+        doc.autoTable({ startY: 30, head: [['Date', 'Student', 'Batch', 'Total Fee', 'Received', 'Status']], body: rows, headStyles: { fillColor: [30, 58, 138] } });
         doc.save(`Fee_Report_${Date.now()}.pdf`);
     };
 
@@ -740,6 +793,8 @@ window.addEventListener('load', () => {
         document.getElementById('village').value = t.village;
         document.getElementById('course').value = t.course;
         document.getElementById('batch').value = t.batch;
+        document.getElementById('totalFee').value = window.getStudentTotalFee(t.studentName, t.studentPhone);
+        document.getElementById('totalFee').readOnly = true;
         document.getElementById('amount').value = dueAmount;
         document.getElementById('sec-fees').scrollIntoView({ behavior: 'smooth' });
         document.getElementById('amount').focus();
@@ -801,8 +856,6 @@ window.addEventListener('load', () => {
     }
 
     // --- UTILS ---
-    window.getStudentTotal = (name, phone) => transactions.filter(t => t.studentName === name && t.studentPhone === phone).reduce((s,t)=>s+parseFloat(t.amount),0);
-    
     window.editFee = (id) => {
         const t = transactions.find(x => x.id===id); if(!t) return;
         document.getElementById('feeEditId').value=id;
@@ -812,6 +865,8 @@ window.addEventListener('load', () => {
         document.getElementById('village').value=t.village;
         document.getElementById('course').value=t.course;
         document.getElementById('batch').value=t.batch;
+        document.getElementById('totalFee').value=window.getStudentTotalFee(t.studentName, t.studentPhone);
+        document.getElementById('totalFee').readOnly=false;
         document.getElementById('amount').value=t.amount;
         document.getElementById('recBy').value=t.receivedBy;
         document.getElementById('feeFormTitle').innerText="Edit Record";
@@ -859,7 +914,8 @@ window.addEventListener('load', () => {
     const doc = new jsPDF();
     const totalPaidSoFar = window.getStudentTotal(data.studentName, data.studentPhone); 
     const currentAmount = parseFloat(data.amount);
-    const remainingDue = 1000 - totalPaidSoFar;
+    const totalFee = parseFloat(data.totalFee) > 0 ? parseFloat(data.totalFee) : window.getStudentTotalFee(data.studentName, data.studentPhone);
+    const remainingDue = totalFee - totalPaidSoFar;
     
     const orgName = "EDUNEXT COMPUTER CLASSES";
     const orgAddr = "Near Karubir Baba Temple, Simri Nagpura Road, Simri, Buxar";
@@ -902,7 +958,7 @@ window.addEventListener('load', () => {
     } else {
         doc.setTextColor(185, 28, 28); doc.text(`Balance Due: Rs. ${remainingDue}/-`, 150, finalY + 16);
     }
-    doc.setFontSize(8); doc.setTextColor(100); doc.text(`Total Paid to Date: Rs. ${totalPaidSoFar}/-`, 20, finalY + 22);
+    doc.setFontSize(8); doc.setTextColor(100); doc.text(`Total Fee: Rs. ${totalFee}/-   |   Total Paid to Date: Rs. ${totalPaidSoFar}/-`, 20, finalY + 22);
 
     // Restore Footer & Notes
     const footerY = 125;
@@ -910,7 +966,7 @@ window.addEventListener('load', () => {
     doc.text(`Received By: ${data.receivedBy}`, 15, footerY); doc.text("Authorized Signature", 160, footerY);
     doc.setDrawColor(0); doc.line(155, footerY - 5, 195, footerY - 5);
     doc.setFontSize(7); doc.setTextColor(150);
-    doc.text("* Note: Security money will be refunded by BSDM upon successful completion of KYP course.", 105, 135, null, null, "center");
+    doc.text("* Note: Pay Your Fee on Time.", 105, 135, null, null, "center");
     doc.text("Designed by Ira Education & IT Solutions Pvt. Ltd.", 105, 140, null, null, "center");
     
     doc.save(`${data.studentName}_Receipt.pdf`);
@@ -946,7 +1002,8 @@ window.addEventListener('load', () => {
 
    window.shareWA = (t) => {
     const totalPaid = window.getStudentTotal(t.studentName, t.studentPhone);
-    const rem = 1000 - totalPaid;
+    const feeTotal = parseFloat(t.totalFee) > 0 ? parseFloat(t.totalFee) : window.getStudentTotalFee(t.studentName, t.studentPhone);
+    const rem = feeTotal - totalPaid;
     let msg = "";
     
     if (rem <= 0) {
@@ -954,13 +1011,14 @@ window.addEventListener('load', () => {
         msg += `Dear *${t.studentName}*,%0A`;
         msg += `We have received your payment of *₹${t.amount}*.%0A%0A`;
         msg += `✅ *Status:* FULLY PAID%0A`;
-        msg += `🎉 Your full security deposit of ₹1000 is settled.%0A%0A`;
+        msg += `🎉 Your total fee of ₹${feeTotal} is settled.%0A%0A`;
         msg += `_Simri Nagpura Road, Buxar_`;
     } else {
         msg = `*PAYMENT RECEIPT - EDUNEXT COMPUTER CLASSES* %0A%0A`;
         msg += `Dear *${t.studentName}*,%0A`;
         msg += `Received: *₹${t.amount}* 💵%0A`;
         msg += `Batch: ${t.batch}%0A`;
+        msg += `Total Fee: ₹${feeTotal}%0A`;
         msg += `-----------------------------%0A`;
         msg += `🔸 *Remaining Dues: ₹${rem}*%0A`;
         msg += `-----------------------------%0A%0A`;
@@ -1174,7 +1232,6 @@ window.addEventListener('load', () => {
         if(data) Object.keys(data).forEach(key => historyData.push(data[key]));
     });
 </script>
-</body>
 </body>
 
 </html>
